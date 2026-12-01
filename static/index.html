@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101c3b">
+  <meta name="description" content="Private M-PESA payment dashboard for SIGON TECH SERVICES.">
+  <title>SIGON PAY — Payment dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="SIGON PAY home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 42 42" fill="none"><path d="M21 3.5 36.2 12v18L21 38.5 5.8 30V12L21 3.5Z" stroke="currentColor" stroke-width="2.5"/><path d="M13.5 22.2 19 27.5l10-12" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span><strong>SIGON<span class="brand-accent"> PAY</span></strong><small>SIGON TECH SERVICES</small></span>
+      </a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#overview" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/></svg>
+          Overview
+        </a>
+        <a class="nav-link" href="#transactions">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="10" cy="19" r="1"/></svg>
+          Transactions
+        </a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="support-card">
+          <span class="support-icon" aria-hidden="true">i</span>
+          <strong>Need a hand?</strong>
+          <p>Payment status is confirmed by Safaricom callback.</p>
+        </div>
+        <div class="sidebar-foot">PRIVATE BUSINESS DASHBOARD<br><span>Secure administrator access</span></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-dot">S</span><strong>SIGON <span>PAY</span></strong></div>
+        <div class="breadcrumb"><span>Workspace</span><b>/</b><strong>Overview</strong></div>
+        <div class="topbar-right">
+          <span class="environment-pill"><span class="live-dot" id="environment-dot"></span><span id="environment-label">Checking payment mode</span></span>
+          <div class="admin-profile">
+            <span class="avatar" aria-hidden="true">A</span>
+            <span class="admin-name" id="admin-name">Administrator</span>
+            <button type="button" class="logout-button" id="logout-button" hidden>Sign out</button>
+          </div>
+        </div>
+      </header>
+
+      <section class="login-view" id="login-view">
+        <div class="login-card">
+          <div class="login-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+          </div>
+          <p class="eyebrow">SIGON TECH SERVICES</p>
+          <h1>Welcome back</h1>
+          <p class="login-copy">Sign in to securely manage customer payment requests.</p>
+          <form id="login-form">
+            <label for="username">Administrator username</label>
+            <input id="username" name="username" autocomplete="username" required maxlength="100">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+            <div class="form-feedback" id="login-feedback" role="status" aria-live="polite"></div>
+            <button class="button button-primary login-submit" type="submit" id="login-submit">Sign in securely</button>
+          </form>
+          <div class="login-safety"><span aria-hidden="true">●</span> Protected administrator access</div>
+        </div>
+      </section>
+
+      <div class="dashboard-view" id="dashboard-view" hidden>
+        <section class="page-heading" id="overview">
+          <div>
+            <p class="eyebrow">PAYMENTS OVERVIEW</p>
+            <h1>Good business starts here.</h1>
+            <p class="page-subtitle">Create a secure M-PESA payment request and track your collections.</p>
+          </div>
+          <div class="date-chip"><span class="calendar-icon" aria-hidden="true">▦</span><span id="today-label"></span></div>
+        </section>
+
+        <section class="stats-grid" aria-label="Payment statistics">
+          <article class="stat-card collection-card">
+            <div class="stat-top"><span class="stat-label">Total collections</span><span class="stat-icon blue-icon" aria-hidden="true">KSh</span></div>
+            <div class="stat-value" id="stat-collections">KSh 0</div>
+            <div class="stat-note"><span class="stat-dot blue"></span>Confirmed payments only</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span class="stat-label">Successful</span><span class="stat-icon green-icon" aria-hidden="true">✓</span></div>
+            <div class="stat-value" id="stat-success">0</div>
+            <div class="stat-note"><span class="stat-dot green"></span>Payments received</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span class="stat-label">Pending</span><span class="stat-icon amber-icon" aria-hidden="true">◷</span></div>
+            <div class="stat-value" id="stat-pending">0</div>
+            <div class="stat-note"><span class="stat-dot amber"></span>Awaiting customer action</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span class="stat-label">Failed</span><span class="stat-icon red-icon" aria-hidden="true">×</span></div>
+            <div class="stat-value" id="stat-failed">0</div>
+            <div class="stat-note"><span class="stat-dot red"></span>Not completed</div>
+          </article>
+        </section>
+
+        <section class="workspace-grid">
+          <article class="panel payment-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">NEW REQUEST</p>
+                <h2>Send STK Push</h2>
+                <p class="panel-description">The customer approves the request on their M-PESA phone.</p>
+              </div>
+              <span class="mpesa-mark" aria-label="M-PESA">M</span>
+            </div>
+            <form id="payment-form">
+              <div class="field-group">
+                <label for="phone">Customer phone number</label>
+                <div class="input-with-prefix">
+                  <span class="phone-prefix">KE</span>
+                  <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="0712 345 678" maxlength="20" required>
+                </div>
+                <span class="field-hint">Enter a Kenyan mobile number starting with 07, 01, or 254.</span>
+              </div>
+              <div class="field-group">
+                <label for="amount">Amount <span class="label-unit">KES</span></label>
+                <div class="amount-input"><span>KSh</span><input id="amount" name="amount" type="number" inputmode="numeric" min="1" max="150000" step="1" placeholder="0.00" required></div>
+                <span class="field-hint">Minimum KSh 1. Whole shilling amounts only.</span>
+              </div>
+              <div class="field-group">
+                <label for="description">Payment description <span class="optional">(optional)</span></label>
+                <input class="text-input" id="description" name="description" type="text" maxlength="100" placeholder="e.g. Service payment">
+              </div>
+              <div class="security-note"><span aria-hidden="true">◇</span><span>Never ask the customer to share their M-PESA PIN.</span></div>
+              <div class="form-feedback" id="payment-feedback" role="status" aria-live="polite"></div>
+              <button class="button button-primary send-button" type="submit" id="send-button">
+                <span class="button-label">Send STK Push</span>
+                <span class="button-arrow" aria-hidden="true">↗</span>
+                <span class="button-spinner" aria-hidden="true"></span>
+              </button>
+            </form>
+            <div class="payment-foot"><span class="lock-small" aria-hidden="true">●</span> Secure payment request powered by Safaricom Daraja</div>
+          </article>
+
+          <article class="panel activity-panel" id="transactions">
+            <div class="activity-heading">
+              <div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent transactions</h2></div>
+              <button type="button" class="refresh-button" id="refresh-button" aria-label="Refresh dashboard" title="Refresh">↻</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>TRANSACTION</th><th>AMOUNT</th><th>STATUS</th></tr></thead>
+                <tbody id="transaction-list"></tbody>
+              </table>
+              <div class="empty-state" id="empty-state" hidden>
+                <span class="empty-icon" aria-hidden="true">↗</span>
+                <strong>No transactions yet</strong>
+                <span>Your latest payment requests will appear here.</span>
+              </div>
+            </div>
+            <div class="activity-foot"><span id="transaction-count">Showing latest transactions</span><span class="auto-refresh"><i></i> Live updates</span></div>
+          </article>
+        </section>
+        <footer class="page-footer"><span>© <span id="year"></span> SIGON TECH SERVICES</span><span>M-PESA PINs are entered only on the customer's device.</span></footer>
+      </div>
+    </main>
+  </div>
+  <script src="/static/script.js" defer></script>
+</body>
+</html>
