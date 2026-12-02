@@ -292,6 +292,11 @@ def admin_auth_configuration_error() -> str | None:
         return "ADMIN_USERNAME must contain 1 to 100 printable characters."
     if not ADMIN_PASSWORD_HASH:
         missing.append("ADMIN_PASSWORD_HASH")
+    elif (
+        "BASE64_SALT" in ADMIN_PASSWORD_HASH
+        or "BASE64_PASSWORD_HASH" in ADMIN_PASSWORD_HASH
+    ):
+        return "ADMIN_PASSWORD_HASH is still the .env.example placeholder. Set a generated hash."
     else:
         try:
             parse_admin_password_hash(ADMIN_PASSWORD_HASH)

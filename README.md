@@ -28,6 +28,8 @@ The administrator password is accepted only as a salted PBKDF2-SHA256 hash in `A
 .\venv\Scripts\python.exe -c "import base64,hashlib,secrets; p=input('Admin password: '); s=secrets.token_bytes(16); d=hashlib.pbkdf2_hmac('sha256',p.encode(),s,600000); e=lambda b:base64.urlsafe_b64encode(b).decode(); print('pbkdf2_sha256$600000$'+e(s)+'$'+e(d))"
 ```
 
+The output format is `pbkdf2_sha256$600000$<salt>$<digest>`: the salt decodes to 16 bytes and the SHA-256 digest to 32 bytes. Keep any trailing `=` padding when copying the output. The literal `BASE64_SALT` and `BASE64_PASSWORD_HASH` values in `.env.example` are placeholders, not usable hashes.
+
 Copy the printed value to `ADMIN_PASSWORD_HASH` and set `ADMIN_USERNAME`. Leave `ADMIN_PASSWORD` blank; it is present only as a compatibility/configuration placeholder and is not used for authentication. Set `SECRET_KEY` to a separate, random value of at least 32 characters. For production, set `COOKIE_SECURE=true` and terminate HTTPS at your trusted proxy. `COOKIE_SECURE=false` is for local HTTP development only.
 
 The app validates these authentication settings at login and reports missing or malformed setting names without returning their values. Run the authentication tests with:

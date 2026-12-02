@@ -22,14 +22,14 @@ finally:
         os.environ["DATABASE_PATH"] = _database_path
 
 
-def make_password_hash(password: str) -> str:
+def make_password_hash(password: str, rounds: int = 100_000) -> str:
     salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100_000)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, rounds)
 
     def encode(value: bytes) -> str:
         return base64.urlsafe_b64encode(value).decode("ascii")
 
-    return f"pbkdf2_sha256$100000${encode(salt)}${encode(digest)}"
+    return f"pbkdf2_sha256${rounds}${encode(salt)}${encode(digest)}"
 
 
 def make_request(session: dict[str, str] | None = None) -> Request:
@@ -87,6 +87,25 @@ class AdministratorAuthenticationTests(unittest.TestCase):
         result = self.submit_login("test-admin", password_with_spaces)
         self.assertEqual(result["authenticated"], "true")
         self.assertEqual(result["username"], "test-admin")
+
+    def test_documented_generator_hash_is_accepted(self) -> None:
+        generated = make_password_hash(self.password, 600_000)
+        rounds, salt, digest = sigon_app.parse_admin_password_hash(generated)
+        self.assertEqual(rounds, 600_000)
+        self.assertEqual(len(salt), 16)
+        self.assertEqual(len(digest), hashlib.sha256().digest_size)
+        self.assertTrue(generated.split("$")[2].endswith("=="))
+        self.assertTrue(generated.split("$")[3].endswith("="))
+        sigon_app.ADMIN_PASSWORD_HASH = generated
+        self.assertTrue(sigon_app.verify_admin_password(self.password))
+
+    def test_example_hash_placeholder_is_reported_as_unconfigured(self) -> None:
+        sigon_app.ADMIN_PASSWORD_HASH = (
+            "pbkdf2_sha256$600000$BASE64_SALT$BASE64_PASSWORD_HASH"
+        )
+        error = sigon_app.admin_auth_configuration_error()
+        self.assertIsNotNone(error)
+        self.assertIn(".env.example placeholder", error)
 
     def test_incorrect_password_fails_with_generic_error(self) -> None:
         with self.assertRaises(sigon_app.HTTPException) as raised:
