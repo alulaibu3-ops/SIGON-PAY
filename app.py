@@ -1,4 +1,5 @@
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -19,7 +20,9 @@ from urllib.parse import urlparse
 import requests
 from dotenv import load_dotenv
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -32,13 +35,15 @@ logger = logging.getLogger("sigon_pay")
 
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(BASE_DIR / "sigon_pay.db")))
 DARAJA_ENV = os.getenv("DARAJA_ENV", "sandbox").strip().lower()
-SESSION_SECRET = os.getenv("SECRET_KEY", "")
-ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "")
-ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH", "")
+SESSION_SECRET = os.getenv("SECRET_KEY", "").strip()
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "").strip()
+ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH", "").strip()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
-SESSION_HTTPS_ONLY = os.getenv("COOKIE_SECURE", "false").strip().lower() in {
-    "1", "true", "yes", "on"
+COOKIE_SECURE_SETTING = os.getenv("COOKIE_SECURE", "false").strip().lower()
+COOKIE_SECURE_SETTING_VALID = COOKIE_SECURE_SETTING in {
+    "1", "true", "yes", "on", "0", "false", "no", "off"
 }
+SESSION_HTTPS_ONLY = COOKIE_SECURE_SETTING in {"1", "true", "yes", "on"}
 CALLBACK_URL = os.getenv("DARAJA_CALLBACK_URL", "").strip()
 MAX_AMOUNT = 150_000
 CSRF_HEADER = "X-CSRF-Token"
@@ -50,6 +55,19 @@ if not SESSION_SECRET:
     logger.warning("SECRET_KEY is not configured; login will remain unavailable.")
 
 app = FastAPI(title="SIGON PAY", docs_url=None, redoc_url=None)
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_request_validation_error(
+    request: Request,
+    exc: RequestValidationError,
+) -> Response:
+    if request.url.path == "/api/auth/login":
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Invalid login request."},
+        )
+    return await request_validation_exception_handler(request, exc)
 
 
 class SignedSessionMiddleware(BaseHTTPMiddleware):
@@ -123,8 +141,6 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 
 class LoginRequest(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
-
     username: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=1, max_length=256)
 
@@ -218,23 +234,76 @@ def require_admin(request: Request) -> str:
 
 
 def decode_hash_part(value: str) -> bytes:
-    return base64.urlsafe_b64decode(value.encode("ascii"))
+    if not re.fullmatch(r"[A-Za-z0-9_-]+={0,2}", value):
+        raise ValueError("Invalid Base64 URL-safe value.")
+
+    unpadded = value.rstrip("=")
+    padding = len(value) - len(unpadded)
+    required_padding = (-len(unpadded)) % 4
+    if len(unpadded) % 4 == 1 or (padding and padding != required_padding):
+        raise ValueError("Invalid Base64 URL-safe padding.")
+
+    padded = unpadded + "=" * required_padding
+    decoded = base64.b64decode(
+        padded.encode("ascii"), altchars=b"-_", validate=True
+    )
+    if base64.urlsafe_b64encode(decoded).decode("ascii").rstrip("=") != unpadded:
+        raise ValueError("Non-canonical Base64 URL-safe value.")
+    return decoded
+
+
+def parse_admin_password_hash(encoded: str) -> tuple[int, bytes, bytes]:
+    try:
+        algorithm, rounds_text, salt_text, expected_text = encoded.split("$")
+        if (
+            algorithm != "pbkdf2_sha256"
+            or not rounds_text.isascii()
+            or not rounds_text.isdecimal()
+        ):
+            raise ValueError
+        rounds = int(rounds_text)
+        if not 100_000 <= rounds <= 2_000_000:
+            raise ValueError
+        salt = decode_hash_part(salt_text)
+        expected = decode_hash_part(expected_text)
+        if len(salt) < 16 or len(expected) != hashlib.sha256().digest_size:
+            raise ValueError
+        return rounds, salt, expected
+    except (binascii.Error, ValueError, TypeError, UnicodeError):
+        raise ValueError("Invalid administrator password hash.") from None
 
 
 def verify_admin_password(candidate: str) -> bool:
     if not ADMIN_PASSWORD_HASH:
         return False
     try:
-        algorithm, rounds_text, salt_text, expected_text = ADMIN_PASSWORD_HASH.split("$", 3)
-        rounds = int(rounds_text)
-        if algorithm != "pbkdf2_sha256" or not 100_000 <= rounds <= 2_000_000:
-            return False
-        salt = decode_hash_part(salt_text)
-        expected = decode_hash_part(expected_text)
+        rounds, salt, expected = parse_admin_password_hash(ADMIN_PASSWORD_HASH)
         actual = hashlib.pbkdf2_hmac("sha256", candidate.encode("utf-8"), salt, rounds)
         return hmac.compare_digest(actual, expected)
-    except (ValueError, TypeError, UnicodeError):
+    except (binascii.Error, ValueError, TypeError, UnicodeError):
         return False
+
+
+def admin_auth_configuration_error() -> str | None:
+    missing: list[str] = []
+    if not ADMIN_USERNAME:
+        missing.append("ADMIN_USERNAME")
+    elif len(ADMIN_USERNAME) > 100 or not ADMIN_USERNAME.isprintable():
+        return "ADMIN_USERNAME must contain 1 to 100 printable characters."
+    if not ADMIN_PASSWORD_HASH:
+        missing.append("ADMIN_PASSWORD_HASH")
+    else:
+        try:
+            parse_admin_password_hash(ADMIN_PASSWORD_HASH)
+        except ValueError:
+            return "ADMIN_PASSWORD_HASH is invalid. Regenerate it using the documented command."
+    if len(SESSION_SECRET) < 32:
+        missing.append("SECRET_KEY (minimum 32 characters)")
+    if not COOKIE_SECURE_SETTING_VALID:
+        return "COOKIE_SECURE must be set to a boolean value such as true or false."
+    if missing:
+        return "Administrator login is unavailable. Configure: " + ", ".join(missing) + "."
+    return None
 
 
 def login_is_limited(client_ip: str) -> bool:
@@ -375,15 +444,16 @@ def login(
     request: Request,
 ) -> dict[str, str]:
     check_origin(request)
-    if not ADMIN_PASSWORD_HASH or len(SESSION_SECRET) < 32:
-        raise HTTPException(
-            status_code=503,
-            detail="Administrator credentials are not configured. Set ADMIN_PASSWORD_HASH and a 32-character SECRET_KEY.",
-        )
+    configuration_error = admin_auth_configuration_error()
+    if configuration_error:
+        raise HTTPException(status_code=503, detail=configuration_error)
     client_ip = request.client.host if request.client else "unknown"
     if login_is_limited(client_ip):
         raise HTTPException(status_code=429, detail="Too many login attempts. Try again in 15 minutes.")
-    valid_username = bool(ADMIN_USERNAME) and hmac.compare_digest(payload.username, ADMIN_USERNAME)
+    username = payload.username.strip()
+    valid_username = hmac.compare_digest(
+        username.encode("utf-8"), ADMIN_USERNAME.encode("utf-8")
+    )
     if not (valid_username and verify_admin_password(payload.password)):
         record_login_failure(client_ip)
         raise HTTPException(status_code=401, detail="Incorrect username or password.")

@@ -30,6 +30,12 @@ The administrator password is accepted only as a salted PBKDF2-SHA256 hash in `A
 
 Copy the printed value to `ADMIN_PASSWORD_HASH` and set `ADMIN_USERNAME`. Leave `ADMIN_PASSWORD` blank; it is present only as a compatibility/configuration placeholder and is not used for authentication. Set `SECRET_KEY` to a separate, random value of at least 32 characters. For production, set `COOKIE_SECURE=true` and terminate HTTPS at your trusted proxy. `COOKIE_SECURE=false` is for local HTTP development only.
 
+The app validates these authentication settings at login and reports missing or malformed setting names without returning their values. Run the authentication tests with:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests
+```
+
 `DARAJA_CALLBACK_URL` must be a public HTTPS URL ending in `/api/mpesa/callback`. Safaricom cannot deliver callbacks to `localhost`. The callback endpoint is public for Daraja delivery; all dashboard, history, status, and payment-initiation APIs require administrator authentication.
 
 ## Run
